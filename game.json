@@ -1,0 +1,226 @@
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const GROUND_Y = 328, LEVEL_END = 3600;
+let cameraX = 0, gameState = 'start', stars = 0, frame = 0;
+const keys = { left: false, right: false, up: false };
+
+const girlMap = [
+  "....KKKKKK......","...KKKKKKKK.....","..KKKKKKKKKK....","..KKKWWWWKKKK...",
+  "..KKWKWKWKKKK...","..KKWWWWWWKKK...","..KKBBBBBBKKK...",".KKBBBBBBBBKK...",
+  ".KKKDDDDDDKKWY..",".KKKDDDDDDKYYY..",".KKKDDDDDDKKWY..",".KKKDDDDDDKKK...",
+  "..KKDDDDDDKK....","...KK.KK.KK.....","...KK.KK.KK.....","..KKK.KK.KKK...."
+];
+
+const boyMap = [
+  "....KKKKKK......","...KKKKKKKK.....","..KKKKKKKKKK....","..KKWWWWWWKK....",
+  "..KKWKWKWKKK....","..KKWWWWWWKK....","...KKBBBBKK.....","..RRRRRRRRRR....",
+  ".RRRRRRRRRRRRG..",".RRRRRRRRRRRGGG.",".RRRRRRRRRRRRG..","..RRRRRRRRRR....",
+  "..DDDD..DDDD....","..DDDD..DDDD....",".KKKKK..KKKKK..."
+];
+
+const pal = {
+  K: '#111827', W: '#fef3c7', B: '#2563eb', D: '#1e293b',
+  Y: '#fde047', R: '#dc2626', G: '#facc15'
+};
+
+function drawSprite(map, x, y, scale, flip) {
+  ctx.save();
+  if (flip) { ctx.translate(x + 16 * scale, y); ctx.scale(-1, 1); x = y = 0; }
+  map.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] !== '.') {
+        ctx.fillStyle = pal[row[c]];
+        ctx.fillRect(x + c * scale, y + r * scale, scale, scale);
+      }
+    }
+  });
+  ctx.restore();
+}
+
+const player = { x: 80, y: GROUND_Y - 64, w: 48, h: 64, vx: 0, vy: 0, grounded: false, left: false };
+let blocks = [], pipes = [], enemies = [], popStars = [];
+const snow = Array.from({ length: 60 }, () => ({
+  x: Math.random() * 960, y: Math.random() * GROUND_Y,
+  s: Math.random() > 0.5 ? 4 : 3, vy: Math.random() * 1.1 + 0.5
+}));
+
+function initGame() {
+  Object.assign(player, { x: 80, y: GROUND_Y - 64, vx: 0, vy: 0, left: false });
+  cameraX = stars = 0;
+  popStars = [];
+
+  blocks = [
+    { x: 320, y: 210, t: 'q' }, { x: 520, y: 210, t: 'b' }, { x: 560, y: 210, t: 'q' },
+    { x: 600, y: 210, t: 'b' }, { x: 1020, y: 200, t: 'q' }, { x: 1420, y: 210, t: 'b' },
+    { x: 1460, y: 210, t: 'q' }, { x: 1500, y: 120, t: 'q' }, { x: 2050, y: 210, t: 'q' },
+    { x: 2480, y: 200, t: 'b' }, { x: 2520, y: 200, t: 'q' }, { x: 2920, y: 210, t: 'q' }
+  ].map(b => ({ ...b, w: 40, h: 40, hit: false }));
+
+  pipes = [{ x: 760, h: 64 }, { x: 1220, h: 88 }, { x: 1820, h: 72 }, { x: 2300, h: 96 }, { x: 2740, h: 64 }];
+
+  enemies = [
+    { x: 460, min: 340, max: 720, vx: -1.6, lb: 'BÀI TẬP' },
+    { x: 950, min: 830, max: 1180, vx: -1.8, lb: 'KT 15P' },
+    { x: 1550, min: 1300, max: 1780, vx: -2.0, lb: 'DEADLINE' },
+    { x: 2100, min: 1900, max: 2260, vx: -2.1, lb: 'ĐỀ CƯƠNG' },
+    { x: 2580, min: 2380, max: 2700, vx: -2.2, lb: 'THI HK1' },
+    { x: 3080, min: 2820, max: 3250, vx: -2.0, lb: 'ÁP LỰC' }
+  ].map(e => ({ ...e, y: GROUND_Y - 40, w: 46, h: 40, alive: true }));
+
+  gameState = 'play';
+  ['startOverlay', 'loseOverlay', 'winOverlay'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  loop();
+}
+
+function drawDecor(wx) {
+  const x = wx - cameraX * 0.5;
+  if (x < -200 || x > 1150) return;
+
+  ctx.fillStyle = '#9a3412'; ctx.fillRect(x, GROUND_Y - 76, 108, 76);
+  ctx.fillStyle = '#451a03';
+  ctx.beginPath(); ctx.moveTo(x - 12, GROUND_Y - 76); ctx.lineTo(x + 54, GROUND_Y - 120); ctx.lineTo(x + 120, GROUND_Y - 76); ctx.fill();
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(x - 10, GROUND_Y - 80, 128, 6);
+  ctx.fillStyle = '#fde047'; ctx.fillRect(x + 16, GROUND_Y - 54, 24, 24); ctx.fillRect(x + 68, GROUND_Y - 54, 24, 24);
+  ctx.fillStyle = '#451a03'; ctx.fillRect(x + 45, GROUND_Y - 36, 18, 36);
+
+  const tx = x + 180;
+  ctx.fillStyle = '#78350f'; ctx.fillRect(tx - 8, GROUND_Y - 20, 16, 20);
+  ctx.fillStyle = '#15803d';
+  ctx.beginPath(); ctx.moveTo(tx, GROUND_Y - 120); ctx.lineTo(tx - 42, GROUND_Y - 20); ctx.lineTo(tx + 42, GROUND_Y - 20); ctx.fill();
+  ctx.fillStyle = '#fde047'; ctx.fillRect(tx - 5, GROUND_Y - 128, 10, 10);
+  ctx.fillStyle = Math.floor(frame / 15) % 2 ? '#ef4444' : '#38bdf8';
+  ctx.fillRect(tx - 16, GROUND_Y - 44, 6, 6); ctx.fillRect(tx + 10, GROUND_Y - 64, 6, 6);
+
+  const fx = x + 330, f = Math.floor(frame / 8) % 2 * 4, h1 = Math.floor(frame / 12) % 2 * 4;
+  ctx.fillStyle = '#78350f'; ctx.fillRect(fx - 14, GROUND_Y - 8, 28, 8);
+  ctx.fillStyle = '#f97316'; ctx.fillRect(fx - 10, GROUND_Y - 26 - f, 20, 18 + f);
+  ctx.fillStyle = '#fde047'; ctx.fillRect(fx - 5, GROUND_Y - 20, 10, 12);
+  ctx.fillStyle = '#dc2626'; ctx.fillRect(fx - 38, GROUND_Y - 28 - h1, 16, 20);
+  ctx.fillStyle = '#fed7aa'; ctx.fillRect(fx - 36, GROUND_Y - 40 - h1, 12, 12);
+  ctx.fillStyle = '#2563eb'; ctx.fillRect(fx + 24, GROUND_Y - 32 + h1, 16, 20);
+  ctx.fillStyle = '#fed7aa'; ctx.fillRect(fx + 26, GROUND_Y - 44 + h1, 12, 12);
+}
+
+function update() {
+  player.vx = keys.left ? -4.6 : keys.right ? 4.6 : 0;
+  if (keys.left) player.left = true;
+  if (keys.right) player.left = false;
+  if (keys.up && player.grounded) { player.vy = -13.2; player.grounded = false; }
+
+  player.x = Math.max(10, player.x + player.vx);
+  pipes.forEach(p => {
+    const py = GROUND_Y - p.h;
+    if (player.x + player.w > p.x && player.x < p.x + 60 && player.y + player.h > py) {
+      player.x = player.vx > 0 ? p.x - player.w : p.x + 60;
+    }
+  });
+
+  player.vy += 0.62;
+  player.y += player.vy;
+  player.grounded = false;
+
+  if (player.y + player.h >= GROUND_Y) { player.y = GROUND_Y - player.h; player.vy = 0; player.grounded = true; }
+
+  pipes.forEach(p => {
+    const py = GROUND_Y - p.h;
+    if (player.x + player.w > p.x + 4 && player.x < p.x + 56 && player.y + player.h >= py && player.y + player.h - player.vy <= py + 8) {
+      player.y = py - player.h; player.vy = 0; player.grounded = true;
+    }
+  });
+
+  blocks.forEach(b => {
+    if (player.x + player.w > b.x + 4 && player.x < b.x + b.w - 4 && player.y + player.h > b.y && player.y < b.y + b.h) {
+      if (player.vy > 0 && player.y + player.h - player.vy <= b.y + 10) {
+        player.y = b.y - player.h; player.vy = 0; player.grounded = true;
+      } else if (player.vy < 0 && player.y - player.vy >= b.y + b.h - 10) {
+        player.y = b.y + b.h; player.vy = 0;
+        if (b.t === 'q' && !b.hit) { b.hit = true; popStars.push({ x: b.x + 4, y: b.y - 32, vy: -3 }); stars++; }
+      }
+    }
+  });
+
+  popStars = popStars.filter(s => { s.y += s.vy; s.vy += 0.2; return s.vy <= 2; });
+
+  enemies.forEach(en => {
+    if (!en.alive) return;
+    en.x += en.vx;
+    if (en.x <= en.min || en.x + en.w >= en.max) en.vx *= -1;
+    if (player.x + 8 < en.x + en.w - 4 && player.x + player.w - 8 > en.x + 4 && player.y + 8 < en.y + en.h && player.y + player.h > en.y + 4) {
+      if (player.vy > 0 && player.y + player.h - player.vy <= en.y + 16) {
+        en.alive = false; player.vy = -9; stars++;
+      } else {
+        gameState = 'lose';
+        document.getElementById('loseTitle').innerText = `ĐỤNG "${en.lb}" RỒI!`;
+        document.getElementById('loseOverlay').classList.remove('hidden');
+      }
+    }
+  });
+
+  if (player.x > cameraX + 340) cameraX = player.x - 340;
+  if (player.x + player.w >= LEVEL_END) {
+    gameState = 'win';
+    document.getElementById('winOverlay').classList.remove('hidden');
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#101d3a'; ctx.fillRect(0, 0, 960, GROUND_Y);
+  ctx.fillStyle = '#fef08a'; ctx.fillRect(820, 44, 36, 36);
+
+  for (let i = 0; i < 5; i++) drawDecor(i * 620 + 100);
+
+  ctx.fillStyle = '#f8fafc';
+  snow.forEach(s => { s.y = (s.y + s.vy) % GROUND_Y; ctx.fillRect(s.x, s.y, s.s, s.s); });
+
+  for (let gx = Math.floor(cameraX / 40) * 40; gx < cameraX + 1000; gx += 40) {
+    const sx = gx - cameraX;
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(sx, GROUND_Y, 40, 14);
+    ctx.fillStyle = '#9a3412'; ctx.fillRect(sx, GROUND_Y + 14, 40, 58);
+    ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2; ctx.strokeRect(sx, GROUND_Y + 14, 40, 58);
+  }
+
+  blocks.forEach(b => {
+    const sx = b.x - cameraX;
+    if (sx < -50 || sx > 1010) return;
+    ctx.fillStyle = b.t === 'q' ? (b.hit ? '#64748b' : '#f59e0b') : '#b45309';
+    ctx.fillRect(sx, b.y, b.w, b.h);
+    ctx.strokeStyle = b.t === 'q' ? '#fffbeb' : '#78350f';
+    ctx.lineWidth = 3; ctx.strokeRect(sx + 2, b.y + 2, b.w - 4, b.h - 4);
+    if (b.t === 'q' && !b.hit) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px "Press Start 2P", monospace'; ctx.textAlign = 'left';
+      ctx.fillText('?', sx + 11, b.y + 30);
+    }
+  });
+
+  pipes.forEach(p => {
+    const sx = p.x - cameraX, py = GROUND_Y - p.h;
+    if (sx < -80 || sx > 1040) return;
+    ctx.fillStyle = '#16a34a'; ctx.fillRect(sx + 4, py + 20, 52, p.h - 20);
+    ctx.fillStyle = '#22c55e'; ctx.fillRect(sx, py, 60, 20);
+    ctx.strokeStyle = '#14532d'; ctx.lineWidth = 3;
+    ctx.strokeRect(sx + 4, py + 20, 52, p.h - 20); ctx.strokeRect(sx, py, 60, 20);
+  });
+
+  popStars.forEach(st => {
+    const sx = st.x - cameraX;
+    ctx.fillStyle = '#fde047'; ctx.fillRect(sx + 8, st.y, 16, 16); ctx.fillRect(sx + 4, st.y + 4, 24, 8);
+  });
+
+  enemies.forEach(en => {
+    if (!en.alive) return;
+    const sx = en.x - cameraX;
+    if (sx < -80 || sx > 1040) return;
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(sx, en.y + 10, en.w, en.h - 10);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 4, en.y, en.w - 8, 14);
+    ctx.fillStyle = '#111827'; ctx.fillRect(sx + 10, en.y + 16, 6, 6); ctx.fillRect(sx + en.w - 16, en.y + 16, 6, 6);
+    ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 11px Quicksand, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(en.lb, sx + en.w / 2, en.y - 6);
+  });
+
+  const boyX = LEVEL_END - cameraX + 20, boyY = GROUND_Y - 60 + (Math.floor(frame / 14) % 2 * 3);
+  drawSprite(boyMap, boyX, boyY, 4, true);
+  ctx.fillStyle = '#f43f5e'; ctx.font = 'bold 18px Quicksand, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('♥', boyX + 32, boyY - 12 + Math.sin(frame * 0.1) * 4);
+
+  const bob = (player.vx !== 0 && player.grounded) ? Math.sin(frame * 0.35) * 3 : 0;
