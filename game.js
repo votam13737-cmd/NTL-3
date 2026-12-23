@@ -685,3 +685,14 @@ function drawSharedGift(cx, cy) {
   ctx.restore();
 }
 
+async function enterFullAndStart() {
+  try {
+    if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch (e) {}
+  initGame();
+}
