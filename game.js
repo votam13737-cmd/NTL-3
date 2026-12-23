@@ -82,7 +82,10 @@ const sfxLose = () => [330, 294, 262, 196].forEach((f, i) => setTimeout(() => pl
 const sfxWin = () => [262, 330, 392, 523, 392, 523].forEach((f, i) => setTimeout(() => playTone(f, 0.22, 'triangle', 0.14), i * 160));
 
 let currentSong = 'jingle';
-const bgmEnd = document.getElementById('bgmEnd');
+
+function getEndAudio() {
+  return document.getElementById('bgmEnd');
+}
 
 function startBgm(song = 'jingle') {
   currentSong = song;
@@ -90,10 +93,12 @@ function startBgm(song = 'jingle') {
   if (isMuted) return;
 
   if (song === 'silent') {
-    if (bgmEnd) {
-      bgmEnd.volume = 0.6;
-      bgmEnd.currentTime = 0;
-      bgmEnd.play().catch(() => {});
+    const endAudio = getEndAudio();
+    if (endAudio) {
+      endAudio.volume = 0.8;
+      endAudio.play().catch(err => {
+        toast = { text: 'Lỗi phát nhạc cuối: ' + err.message, timer: 240 };
+      });
     }
     return;
   }
@@ -110,21 +115,46 @@ function startBgm(song = 'jingle') {
 
 function stopBgm() {
   if (bgmTimer) clearTimeout(bgmTimer);
-  if (bgmEnd) bgmEnd.pause();
+  const endAudio = getEndAudio();
+  if (endAudio) endAudio.pause();
 }
 
 function toggleMute() {
   isMuted = !isMuted;
-  document.getElementById('muteBtn').innerText = isMuted ? '🔇' : '🔊';
+  ['muteBtn', 'muteBtnMobile'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.innerText = isMuted ? '🔇' : '🔊';
+  });
   if (!isMuted && gameState !== 'start' && gameState !== 'lose') {
-    if (currentSong === 'silent') {
-      if (bgmEnd) bgmEnd.play().catch(() => {});
-    } else {
-      startBgm('jingle');
-    }
+    startBgm(currentSong);
   } else {
     stopBgm();
   }
+}
+
+function enterFullAndStart() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const endAudio = getEndAudio();
+  if (endAudio) {
+    endAudio.muted = true;
+    endAudio.play().then(() => {
+      endAudio.pause();
+      endAudio.currentTime = 0;
+      endAudio.muted = false;
+    }).catch(() => {});
+  }
+
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().then(() => {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }).catch(() => {});
+  }
+
+  initGame();
 }
 
 
