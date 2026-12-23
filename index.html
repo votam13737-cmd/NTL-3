@@ -2,57 +2,67 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Noel - Cùng nhau vượt qua bão áp lực </title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Noel - Cùng nhau vượt qua bão áp lực</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div id="rotateNotice" class="rotate-notice">
+    <div class="phone-icon">📱</div>
+    <h2>Xoay ngang điện thoại nhé Linh ơi!</h2>
+    <p>Để trải nghiệm hành trình Giáng sinh trọn vẹn và dễ bấm nút nhất ^^</p>
+  </div>
+
   <div class="top-bar">
-    <h1>NOEL - Cùng nhau vượt qua bão áp lực</h1>
-    <p>Phím <strong>Mũi tên / A W D / Space</strong> để vượt bài tập và củng gặp mình ở phía cuối màn nhé ^^ !</p>
+    <h1>NOEL - Cùng nhau vượt qua bão áp lực <button id="muteBtn" class="mute-btn" onclick="toggleMute()">🔊</button></h1>
+    <p>Phím <strong>Mũi tên / A W D / Space</strong> để vượt bài tập và cùng gặp mình ở phía cuối màn nhé ^^ !</p>
   </div>
 
   <div class="game-box">
     <canvas id="game" width="960" height="400"></canvas>
+
+    <button id="muteBtnMobile" class="mute-btn-mobile" onclick="toggleMute()">🔊</button>
+
+    <div class="mobile-controls">
+      <div class="dpad">
+        <button class="ctrl-btn" id="btnLeft">◀</button>
+        <button class="ctrl-btn" id="btnRight">▶</button>
+      </div>
+      <button class="ctrl-btn jump-btn" id="btnJump">NHẢY</button>
+    </div>
 
     <div id="startOverlay" class="overlay">
       <div class="story-box">
         <div class="story-badge">CHAPTER 1 • ĐÊM GIÁNG SINH</div>
         <p id="storyText" class="story-text"></p>
       </div>
-      <button id="startBtn" class="pixel-btn hidden" onclick="initGame()">BẮT ĐẦU HÀNH TRÌNH ▶</button>
+      <button id="startBtn" class="pixel-btn hidden" onclick="enterFullAndStart()">BẮT ĐẦU HÀNH TRÌNH ▶</button>
       <button id="skipBtn" class="skip-btn" onclick="skipStory()">Bỏ qua lời dẫn ⏭</button>
     </div>
 
-
     <div id="loseOverlay" class="overlay hidden">
       <h2 id="loseTitle" class="title-red">GAME OVER!</h2>
-      <p id="loseDesc">Huhu Linh lại gặp áp lực rồi, cố lên nhoaa Linh ơi, thử lại thêm 1 lần nữa nekk ^^ </p>
+      <p id="loseDesc">Huhu Linh lại gặp áp lực rồi, cố lên nhoaa Linh ơi, thử lại thêm 1 lần nữa nekk ^^</p>
       <button class="pixel-btn" onclick="initGame()">CHƠI LẠI</button>
     </div>
 
-    <div id="winOverlay" class="overlay hidden">
-        <div class="voucher">
-          <div>QUÀ TẶNG CHÍNH: Cùng nhau đón đêm Giáng sinh tại nhà thờ!</div>
-          <div id="lootList" style="margin-top:8px; font-size:0.88rem; color:#b45309;"></div>
-        </div>
+    <div id="winOverlay" class="overlay hidden" style="background: rgba(13, 19, 33, 0.78);">
       <div class="card">
         <h2>MERRY CHRISTMAS!</h2>
         <p>Vượt qua hết đống bài tập rồi! Giáng sinh này không còn phải chạy một mình nữa đâu, chúc cho người tớ thương nhất luôn vui vẻ, ấm áp và tỏa sáng như ngôi sao nhỏ trên tay nha.</p>
-        <div class="voucher">QUÀ TẶNG: 1 buổi Giáng sinh thật vui vẻ cùng gia đình nhé </div>
+        <div class="voucher">
+          <div>QUÀ TẶNG: 1 buổi Giáng sinh thật vui vẻ cùng gia đình nhé & cùng nhau đón đêm Giáng sinh tại nhà thờ!</div>
+          <div id="lootList" class="loot-list"></div>
+        </div>
         <button class="pixel-btn" onclick="initGame()">CHƠI LẠI</button>
       </div>
     </div>
   </div>
 
-  <div class="mobile-controls">
-    <button class="ctrl-btn" id="btnLeft">◀ TRÁI</button>
-    <button class="ctrl-btn" id="btnRight">PHẢI ▶</button>
-    <button class="ctrl-btn" id="btnJump">NHẢY ▲</button>
-  </div>   
   <audio id="bgmRun" src="nhac-nen.mp3" loop preload="auto"></audio>
   <audio id="bgmEnd" src="D:\yeuem\Lạc Vào Khu Rừng Hoa - Cover.mp3" loop preload="auto"></audio>
 
   <script src="game.js"></script>
 </body>
 </html>
+
