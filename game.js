@@ -686,6 +686,17 @@ function drawSharedGift(cx, cy) {
 }
 
 async function enterFullAndStart() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const endAudio = document.getElementById('bgmEnd');
+  if (endAudio) {
+    endAudio.play().then(() => {
+      endAudio.pause();
+      endAudio.currentTime = 0;
+    }).catch(() => {});
+  }
+
   try {
     if (document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
@@ -694,5 +705,7 @@ async function enterFullAndStart() {
       await screen.orientation.lock('landscape');
     }
   } catch (e) {}
+
   initGame();
 }
+
